@@ -79,6 +79,11 @@ public class MediaKitVideoPlugin implements FlutterPlugin, MethodCallHandler {
 
     @Override
     public void onDetachedFromEngine(@NonNull FlutterPluginBinding binding) {
+        // [MKE] The SurfaceProducers must be released while FlutterJNI is still attached. FlutterEngine.destroy()
+        // runs pluginRegistry.destroy() before flutterJNI.detachFromNativeAndReleaseResources(), so this is the
+        // last safe moment. See VideoOutput.releaseForEngineDetach() and
+        // https://github.com/flutter/flutter/issues/188300.
+        videoOutputManager.disposeAll();
         channel.setMethodCallHandler(null);
     }
 }

@@ -43,6 +43,9 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
     private long id = 0;
     private long wid = 0;
 
+    // [MKE] Set by dispose() and releaseForEngineDetach(), so the SurfaceProducer can never be released twice.
+    private boolean released = false;
+
     private final TextureUpdateCallback textureUpdateCallback;
 
     private final TextureRegistry.SurfaceProducer surfaceProducer;
@@ -58,6 +61,10 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
 
     public void dispose() {
         synchronized (lock) {
+            if (released) {
+                return;
+            }
+            released = true;
             try {
                 surfaceProducer.getSurface().release();
             } catch (Throwable e) {
@@ -69,6 +76,44 @@ public class VideoOutput implements TextureRegistry.SurfaceProducer.Callback {
                 Log.e(TAG, "dispose", e);
             }
             onSurfaceCleanup();
+        }
+    }
+
+    /**
+     * [MKE] Releases the SurfaceProducer while FlutterJNI is still attached, for engine detach only.
+     * <p>
+     * The engine's ImageReaderSurfaceProducer schedules a frame from its ImageReader callback without checking
+     * whether the JNI is still attached (unlike the older SurfaceTexture path), so a frame arriving after
+     * FlutterJNI.detachFromNativeAndReleaseResources() kills the process with "Cannot execute operation because
+     * FlutterJNI is not attached to native". See https://github.com/flutter/flutter/issues/188300.
+     * <p>
+     * Note the producer is created with SurfaceLifecycle.manual, so it is NOT an OnTrimMemoryListener: nothing
+     * outside this class can reach it, which is why the release has to happen here in the plugin.
+     * <p>
+     * This deliberately does less than {@link #dispose()}: no textureUpdateCallback, because the Dart isolate is
+     * about to be destroyed and the message would never be handled; and no getSurface(), because it can allocate
+     * a fresh ImageReader moments before it is thrown away. The delayed deleteGlobalObjectRef is kept: mpv may
+     * still be rendering, and keeping the Surface object alive means its calls fail with EGL errors instead of
+     * dereferencing freed memory.
+     */
+    public void releaseForEngineDetach() {
+        synchronized (lock) {
+            if (released) {
+                return;
+            }
+            released = true;
+            Log.i(TAG, "releaseForEngineDetach");
+            try {
+                surfaceProducer.setCallback(null);
+                surfaceProducer.release();
+            } catch (Throwable e) {
+                Log.e(TAG, "releaseForEngineDetach", e);
+            }
+            if (wid != 0) {
+                final long widReference = wid;
+                wid = 0;
+                handler.postDelayed(() -> deleteGlobalObjectRef(widReference), 5000);
+            }
         }
     }
 

@@ -46,6 +46,25 @@ public class VideoOutputManager {
         }
     }
 
+    /**
+     * [MKE] Releases every SurfaceProducer, for engine detach only. See
+     * {@link VideoOutput#releaseForEngineDetach()}.
+     */
+    public void disposeAll() {
+        synchronized (lock) {
+            Log.i(TAG, String.format(Locale.ENGLISH, "com.alexmercerind.media_kit_video.VideoOutputManager.disposeAll: %d", videoOutputs.size()));
+            for (final VideoOutput videoOutput : videoOutputs.values()) {
+                try {
+                    videoOutput.releaseForEngineDetach();
+                } catch (Throwable e) {
+                    // Keep going: every producer has to be released before FlutterJNI detaches.
+                    Log.e(TAG, "disposeAll", e);
+                }
+            }
+            videoOutputs.clear();
+        }
+    }
+
     public void setSurfaceSize(long handle, int width, int height) {
         synchronized (lock) {
             Log.i(TAG, String.format(Locale.ENGLISH, "com.alexmercerind.media_kit_video.VideoOutputManager.setSurfaceSize: %d %d %d", handle, width, height));
