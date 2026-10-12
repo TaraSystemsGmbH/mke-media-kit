@@ -1,7 +1,7 @@
 all: Frameworks/*.xcframework Frameworks/.symlinks
 
-MPV_XCFRAMEWORKS_VERSION=v0.6.3-mke-001
-MPV_XCFRAMEWORKS_SHA256SUM=5ccbadcbe4bed2d05cff22b65d7e021e8cc5b46eb199dbca3fd28f5b5aadf1f6
+MPV_XCFRAMEWORKS_VERSION=v0.6.3-mke-002-gen3
+MPV_XCFRAMEWORKS_SHA256SUM=a6362387d4399bca8753d148fb18f0db92dffe124489004c3a9cf61ae9bacbbc
 
 .cache/xcframeworks/libmpv-xcframeworks-${MPV_XCFRAMEWORKS_VERSION}-ios-universal.tar.gz:
 	mkdir -p .cache/xcframeworks
